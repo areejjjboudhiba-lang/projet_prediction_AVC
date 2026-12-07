@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prédiction du risque d'AVC</title>
+<style>
+  :root { --bg:#f3f6fb; --card:#fff; --ink:#1b2a41; --muted:#5d6b82; --accent:#2457c5; --line:#dbe3f0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--accent); color:#fff; padding:22px 16px; text-align:center; }
+  header h1 { margin:0 0 4px; font-size:1.5rem; }
+  header p { margin:0; opacity:.85; font-size:.95rem; }
+  main { max-width:760px; margin:24px auto; padding:0 16px; }
+  form, #result { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:600px){ .grid{ grid-template-columns:1fr; } }
+  label { display:block; font-weight:600; font-size:.9rem; margin-bottom:6px; }
+  input, select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:1rem; background:#fff; }
+  input:focus, select:focus { outline:2px solid var(--accent); border-color:transparent; }
+  small { color:var(--muted); font-weight:400; }
+  button { margin-top:20px; width:100%; padding:13px; background:var(--accent); color:#fff; border:0; border-radius:8px; font-size:1.05rem; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #result { margin-top:20px; display:none; text-align:center; }
+  .badge { display:inline-block; padding:6px 16px; border-radius:999px; font-weight:700; color:#fff; margin:8px 0; }
+  .faible { background:#2e8b57; } .modéré { background:#e08a00; } .élevé { background:#c62828; }
+  .bar { height:14px; background:#e8edf6; border-radius:7px; overflow:hidden; margin:12px auto; max-width:420px; }
+  .bar > div { height:100%; background:var(--accent); width:0; transition:width .5s; }
+  .err { color:#c62828; font-weight:600; }
+  .note { margin-top:18px; color:var(--muted); font-size:.82rem; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prédiction du risque d'AVC</h1>
+  <p>Mini-projet Machine Learning — ISI du Kef</p>
+</header>
+<main>
+  <form id="f">
+    <div class="grid">
+      <div><label for="age">Âge <small>(années)</small></label><input id="age" type="number" min="0" max="120" step="1" value="55" required></div>
+      <div><label for="gender">Genre</label>
+        <select id="gender"><option value="Male">Homme</option><option value="Female">Femme</option></select></div>
+      <div><label for="avg_glucose_level">Glycémie moyenne <small>(mg/dL)</small></label><input id="avg_glucose_level" type="number" min="30" max="400" step="0.1" value="105" required></div>
+      <div><label for="bmi">IMC <small>(kg/m²)</small></label><input id="bmi" type="number" min="10" max="80" step="0.1" value="27" required></div>
+      <div><label for="hypertension">Hypertension</label>
+        <select id="hypertension"><option value="0">Non</option><option value="1">Oui</option></select></div>
+      <div><label for="heart_disease">Maladie cardiaque</label>
+        <select id="heart_disease"><option value="0">Non</option><option value="1">Oui</option></select></div>
+      <div><label for="ever_married">Déjà marié(e)</label>
+        <select id="ever_married"><option value="Yes">Oui</option><option value="No">Non</option></select></div>
+      <div><label for="work_type">Type de travail</label>
+        <select id="work_type">
+          <option value="Private">Secteur privé</option><option value="Self-employed">Indépendant</option>
+          <option value="Govt_job">Fonction publique</option><option value="children">Enfant</option>
+          <option value="Never_worked">Jamais travaillé</option></select></div>
+      <div><label for="Residence_type">Résidence</label>
+        <select id="Residence_type"><option value="Urban">Urbaine</option><option value="Rural">Rurale</option></select></div>
+      <div><label for="smoking_status">Tabagisme</label>
+        <select id="smoking_status">
+          <option value="never smoked">Jamais fumé</option><option value="formerly smoked">Ancien fumeur</option>
+          <option value="smokes">Fumeur</option><option value="Unknown">Inconnu</option></select></div>
+    </div>
+    <button id="btn" type="submit">Prédire le risque</button>
+  </form>
+
+  <section id="result" aria-live="polite"></section>
+  <p class="note">Outil pédagogique : ne remplace pas un avis médical.</p>
+</main>
+
+<script>
+const ids = ["age","gender","avg_glucose_level","bmi","hypertension","heart_disease",
+             "ever_married","work_type","Residence_type","smoking_status"];
+const numeric = ["age","avg_glucose_level","bmi","hypertension","heart_disease"];
+
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("btn"), out = document.getElementById("result");
+  const payload = {};
+  ids.forEach(id => { const v = document.getElementById(id).value; payload[id] = numeric.includes(id) ? Number(v) : v; });
+  btn.disabled = true; btn.textContent = "Calcul en cours…";
+  try {
+    const r = await fetch("/predict", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(payload) });
+    const d = await r.json();
+    out.style.display = "block";
+    if (!r.ok) { out.innerHTML = `<p class="err">${d.error}</p>`; return; }
+    const pct = (d.probability * 100).toFixed(1);
+    out.innerHTML = `
+      <h2 style="margin:0">${d.message}</h2>
+      <span class="badge ${d.risk_level}">Risque ${d.risk_level}</span>
+      <div class="bar"><div style="width:${Math.min(pct,100)}%"></div></div>
+      <p style="margin:0">Probabilité estimée d'AVC : <strong>${pct} %</strong></p>`;
+  } catch (err) {
+    out.style.display = "block";
+    out.innerHTML = `<p class="err">Impossible de joindre l'API.</p>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "Prédire le risque";
+  }
+});
+</script>
+</body>
+</html>

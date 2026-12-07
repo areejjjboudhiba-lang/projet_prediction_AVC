@@ -1,0 +1,5 @@
+Modèle,ROC-AUC (CV 5 plis),écart-type
+Régression logistique,0.909,0.01
+Random Forest,0.899,0.016
+Arbre de décision,0.819,0.021
+KNN (k=15),0.817,0.04
